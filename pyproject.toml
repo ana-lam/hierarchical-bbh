@@ -1,0 +1,35 @@
+[project]
+name = "hierarchical-bbh"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "astropy>=8.0.3",
+    "corner>=2.3.0",
+    "dynesty>=3.2.0",
+    "flowjax>=19.2.1",
+    "h5py>=3.16.0",
+    "jax>=0.12.1",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "numpyro>=0.22.0",
+    "pandas>=3.1.2",
+    "requests>=2.34.2",
+    "scipy>=1.18.1",
+    "zenodo-get>=3.1.0",
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+    "jupyterlab>=4.6.6",
+    "pytest>=9.2.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hierarchical_bbh"]
