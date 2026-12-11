@@ -1,5 +1,5 @@
 """
-Sample the GWTC-5 Default BBH hyperposterior with NumPyro NUTS.
+Sample the GWTC-5 Default BBH hyperposterior with NumPyro NUTS, a gradient based MCMC sampler
 
 uv run scripts/run_nuts.py --warmup 20 --samples 20 # quick timing test
 uv run scripts/run_nuts.py --warmup 300 --samples 500 # real run
