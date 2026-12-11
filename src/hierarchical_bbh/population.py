@@ -131,13 +131,11 @@ def log_mass_ratio_unnormalized(q, m1, p):
     return p['beta'] * jnp.log(q) + log_taper(q*m1, p["mlow_2"], p["delta_m_2"])
 
 def log_mass_ratio(q, m1, p):
-    """
-    ln p(q|m1, Lambda) normalized over q for each m1"""
-    unnorm = jnp.exp(log_mass_ratio_unnormalized(q_grid[None, :], m1_norm_grid[:, None], p)) # shape (N_m1, N_q)
-    norms = jnp.trapezoid(unnorm, q_grid, axis=1) # one normalization per m1
-    log_norms = jnp.log(jnp.maximum(norms, 1e-300)) # avoid log(0), no mass ratio for m1 < mlow_2
-    log_norm = jnp.interp(jnp.log(m1), jnp.log(m1_norm_grid), log_norms)
-    return log_mass_ratio_unnormalized(q, m1, p) - log_norm
+    """ln p(q|m1, Lambda) normalized over q for each m1"""
+    unnorm = jnp.exp(log_mass_ratio_unnormalized(q_grid[None, :], m1_norm_grid[:, None], p))
+    norms = jnp.trapezoid(unnorm, q_grid, axis=1) # one normalization per grid m1
+    norm = jnp.interp(m1, m1_norm_grid, norms) # interpolate the norm
+    return log_mass_ratio_unnormalized(q, m1, p) - jnp.log(jnp.maximum(norm, 1e-300))
 
 # print("###################")
 # q = jnp.asarray(grids["mass_ratio_positions"])
