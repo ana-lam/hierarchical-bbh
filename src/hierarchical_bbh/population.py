@@ -29,9 +29,6 @@ Broken Power Law + 2 Peaks
 
     REDSHIFT
     kappa_z (pl index on comoving merger rate evolution U[-10, 10])
-    gamma (low redshift index of MD model U[-10, 10])
-    z_peak (peak redshift of MD model U[0, 2.5])
-    alpha (high redshift index of MD model U[-10, 10])
 """
 
 import jax
@@ -102,26 +99,26 @@ def log_mass_1(m1, p):
     norm = jnp.trapezoid(jnp.exp(log_mass_1_unnormalized(m1_grid, p)), m1_grid)
     return log_mass_1_unnormalized(m1, p) - jnp.log(norm)
 
-hyperparams = pd.read_csv(DATA_DIR / "lvk/default_bbh_hyperposterior.csv")
-grids = np.load(DATA_DIR / "lvk/default_bbh_rates_on_grids.npz")
-m = jnp.asarray(grids["mass_1_positions"])
+# hyperparams = pd.read_csv(DATA_DIR / "lvk/default_bbh_hyperposterior.csv")
+# grids = np.load(DATA_DIR / "lvk/default_bbh_rates_on_grids.npz")
+# m = jnp.asarray(grids["mass_1_positions"])
 
-# lets take random samples of the hyperparameters and compare our mass_1 distribution to LVK's
-for s in [0, 4000, 8000]:
-    print("checking mass_1 distribution for hyperparameter sample", s)
-    p = {k: float(v) for k, v in hyperparams.iloc[s].items()}
-    mine = np.asarray(jnp.exp(log_mass_1(m, p)))
-    lvk = grids["mass_1_rates"][s] / p["rate"]
-    ok = (lvk > 1e-6 * lvk.max()) & (mine > 0)
-    ratio = mine[ok] / lvk[ok]
-    print(f"sample {s}: integral {np.trapezoid(mine, np.asarray(m)):.5f}, "
-            f"{ok.sum()} points compared, ratio min {ratio.min():.6f} max {ratio.max():.6f}")
-    bad = np.abs(ratio - 1) > 1e-3
-    mm, rel = np.asarray(m)[ok][bad], (lvk[ok] / lvk.max())[bad]
-    if bad.any():
-        print(f"   {bad.sum()} points off by >0.1%: m1 in [{mm.min():.2f}, {mm.max():.2f}], "
-                f"LVK density there up to {rel.max():.1e} of peak; mlow_1={p['mlow_1']:.2f}, "
-                f"delta_m_1={p['delta_m_1']:.2f}")
+# # lets take random samples of the hyperparameters and compare our mass_1 distribution to LVK's
+# for s in [0, 4000, 8000]:
+#     print("checking mass_1 distribution for hyperparameter sample", s)
+#     p = {k: float(v) for k, v in hyperparams.iloc[s].items()}
+#     mine = np.asarray(jnp.exp(log_mass_1(m, p)))
+#     lvk = grids["mass_1_rates"][s] / p["rate"]
+#     ok = (lvk > 1e-6 * lvk.max()) & (mine > 0)
+#     ratio = mine[ok] / lvk[ok]
+#     print(f"sample {s}: integral {np.trapezoid(mine, np.asarray(m)):.5f}, "
+#             f"{ok.sum()} points compared, ratio min {ratio.min():.6f} max {ratio.max():.6f}")
+#     bad = np.abs(ratio - 1) > 1e-3
+#     mm, rel = np.asarray(m)[ok][bad], (lvk[ok] / lvk.max())[bad]
+#     if bad.any():
+#         print(f"   {bad.sum()} points off by >0.1%: m1 in [{mm.min():.2f}, {mm.max():.2f}], "
+#                 f"LVK density there up to {rel.max():.1e} of peak; mlow_1={p['mlow_1']:.2f}, "
+#                 f"delta_m_1={p['delta_m_1']:.2f}")
 
 # mass ratio distribution
 
@@ -142,19 +139,52 @@ def log_mass_ratio(q, m1, p):
     log_norm = jnp.interp(jnp.log(m1), jnp.log(m1_norm_grid), log_norms)
     return log_mass_ratio_unnormalized(q, m1, p) - log_norm
 
-print("###################")
-q = jnp.asarray(grids["mass_ratio_positions"])
-m1_int = jnp.geomspace(3.0, M_HIGH, 3000)
-for s in [0, 4000, 8000]:
-    print("checking mass ratio distribution for hyperparameter sample", s)
-    p = {k: float(v) for k, v in hyperparams.iloc[s].items()}
-    joint = jnp.exp(log_mass_ratio(q[None, :], m1_int[:, None], p)
-                    + log_mass_1(m1_int, p)[:, None])
-    mine = np.asarray(jnp.trapezoid(joint, m1_int, axis=0))
-    lvk = grids["mass_ratio_rates"][s] / p["rate"]
-    ok = (lvk > 1e-6 * lvk.max()) & (mine > 0)
-    ratio = mine[ok] / lvk[ok]
-    print(f"q sample {s}: {ok.sum()} points, ratio min {ratio.min():.4f} max {ratio.max():.4f}")
+# print("###################")
+# q = jnp.asarray(grids["mass_ratio_positions"])
+# m1_int = jnp.geomspace(3.0, M_HIGH, 3000)
+# for s in [0, 4000, 8000]:
+#     print("checking mass ratio distribution for hyperparameter sample", s)
+#     p = {k: float(v) for k, v in hyperparams.iloc[s].items()}
+#     joint = jnp.exp(log_mass_ratio(q[None, :], m1_int[:, None], p)
+#                     + log_mass_1(m1_int, p)[:, None])
+#     mine = np.asarray(jnp.trapezoid(joint, m1_int, axis=0))
+#     lvk = grids["mass_ratio_rates"][s] / p["rate"]
+#     ok = (lvk > 1e-6 * lvk.max()) & (mine > 0)
+#     ratio = mine[ok] / lvk[ok]
+#     print(f"q sample {s}: {ok.sum()} points, ratio min {ratio.min():.4f} max {ratio.max():.4f}")
+
+# spin distribution
+def log_spin_magnitude(a1, a2, p):
+    """
+    pi(chi_i | mu_chi, sigma_chi) = N_[0,1](chi_1|mu_chi, sigma_chi) * N_[0,1](chi_2|mu_chi, sigma_chi)
+    """
+    return (log_truncnorm(a1, p["mu_chi"], p["sigma_chi"], 0.0, 1.0) + log_truncnorm(a2, p["mu_chi"], p["sigma_chi"], 0.0, 1.0))
+
+def log_spin_tilt(cos_tilt1, cost_tilt2, p):
+    """
+    pi(cos_theta_i | mu_cos_tilt, sigma_cos_tilt) = zeta N_[-1,1](cos_theta_1|mu_cos_tilt, sigma_cos_tilt) * N_[-1,1](cos_theta_2|mu_cos_tilt, sigma_cos_tilt) + (1-zeta)/4
+    """
+    norms = (jnp.log(p["xi_spin"])
+             + log_truncnorm(cos_tilt1, p["mu_spin"], p["sigma_spin"], -1.0, 1.0)
+             + log_truncnorm(cost_tilt2, p["mu_spin"], p["sigma_spin"], -1.0, 1.0))
+    iso = jnp.log(1.0 - p["xi_spin"]) - jnp.log(4.0)
+    return jnp.logaddexp(norms, iso)
+
+# print("###################")
+# for s in [0, 4000, 8000]:
+#     print("checking spin distribution for hyperparameter sample", s)
+#     p = {k: float(v) for k, v in hyperparams.iloc[s].items()}
+#     for i in [1, 2]:
+#         a = jnp.asarray(grids[f"a_{i}_positions"])
+#         c = jnp.asarray(grids[f"cos_tilt_{i}_positions"])
+#         mine_a = np.asarray(jnp.exp(log_truncnorm(a, p["mu_chi"], p["sigma_chi"], 0.0, 1.0)))
+#         mine_t = np.asarray(p["xi_spin"] * jnp.exp(log_truncnorm(c, p["mu_spin"], p["sigma_spin"], -1.0, 1.0))
+#                             + (1 - p["xi_spin"]) / 2)
+#         for name, mine in [(f"a_{i}", mine_a), (f"cos_tilt_{i}", mine_t)]:
+#             lvk = grids[f"{name}_rates"][s] / p["rate"]
+#             ok = (lvk > 1e-6 * lvk.max()) & (mine > 0)
+#             r = mine[ok] / lvk[ok]
+#             print(f"sample {s} {name}: {ok.sum()} points, ratio min {r.min():.4f} max {r.max():.4f}")
 
 # redshift distribution
 
@@ -175,14 +205,98 @@ def log_redshift(z, p):
     norm = jnp.trapezoid(jnp.exp(unnorm(Z_GRID)), Z_GRID)
     return jnp.where( z<=Z_MAX, unnorm(z) - jnp.log(norm), -jnp.inf)
 
-z = jnp.asarray(grids["redshift_positions"])
+# z = jnp.asarray(grids["redshift_positions"])
 
-print("###################")
-for s in [0, 4000, 8000]:
-    print("checking redshift distribution for hyperparameter sample", s)
-    p = {k: float(v) for k, v in hyperparams.iloc[s].items()}
-    z = np.asarray(grids["redshift_positions"])
-    lvk = grids["redshift_rates"][s] / p["rate"]
-    mine = (1 + z) ** p["lamb"]
-    r = mine / lvk
-    print(f"z sample {s}: z in [{z.min():.3f}, {z.max():.3f}], ratio min {r.min():.4f} max {r.max():.4f}")
+# print("###################")
+# for s in [0, 4000, 8000]:
+#     print("checking redshift distribution for hyperparameter sample", s)
+#     p = {k: float(v) for k, v in hyperparams.iloc[s].items()}
+#     z = np.asarray(grids["redshift_positions"])
+#     lvk = grids["redshift_rates"][s] / p["rate"]
+#     mine = (1 + z) ** p["lamb"]
+#     r = mine / lvk
+#     print(f"z sample {s}: z in [{z.min():.3f}, {z.max():.3f}], ratio min {r.min():.4f} max {r.max():.4f}")
+
+### FINAL POPULATION MODEL
+
+def log_p_pop(samples, p):
+    """
+    ln p_pop(theta|Lambda): the full population model
+    theta = {m1, q, z, a1, a2, cos_tilt1, cos_tilt2}
+    """
+    m1, q = samples["mass_1_source"], samples["mass_ratio"]
+    return (log_mass_1(m1, p)
+            + log_mass_ratio(q, m1, p)
+            + log_redshift(samples["redshift"], p)
+            + log_spin_magnitude(samples["a_1"], samples["a_2"], p)
+            + log_spin_tilt(samples["cos_tilt_1"], samples["cos_tilt_2"], p))
+
+
+if __name__ == "__main__":
+    hyperparams = pd.read_csv(DATA_DIR / "lvk/default_bbh_hyperposterior.csv")
+    grids = np.load(DATA_DIR / "lvk/default_bbh_rates_on_grids.npz")
+
+    m = jnp.asarray(grids["mass_1_positions"])
+
+    # mass 1 check
+    # lets take random samples of the hyperparameters and compare our mass_1 distribution to LVK's
+    for s in [0, 4000, 8000]:
+        print("checking mass_1 distribution for hyperparameter sample", s)
+        p = {k: float(v) for k, v in hyperparams.iloc[s].items()}
+        mine = np.asarray(jnp.exp(log_mass_1(m, p)))
+        lvk = grids["mass_1_rates"][s] / p["rate"]
+        ok = (lvk > 1e-6 * lvk.max()) & (mine > 0)
+        ratio = mine[ok] / lvk[ok]
+        print(f"sample {s}: integral {np.trapezoid(mine, np.asarray(m)):.5f}, "
+                f"{ok.sum()} points compared, ratio min {ratio.min():.6f} max {ratio.max():.6f}")
+        bad = np.abs(ratio - 1) > 1e-3
+        mm, rel = np.asarray(m)[ok][bad], (lvk[ok] / lvk.max())[bad]
+        if bad.any():
+            print(f"   {bad.sum()} points off by >0.1%: m1 in [{mm.min():.2f}, {mm.max():.2f}], "
+                    f"LVK density there up to {rel.max():.1e} of peak; mlow_1={p['mlow_1']:.2f}, "
+                    f"delta_m_1={p['delta_m_1']:.2f}")
+
+    # mass ratio check
+    print("###################")
+    q = jnp.asarray(grids["mass_ratio_positions"])
+    m1_int = jnp.geomspace(3.0, M_HIGH, 3000)
+    for s in [0, 4000, 8000]:
+        print("checking mass ratio distribution for hyperparameter sample", s)
+        p = {k: float(v) for k, v in hyperparams.iloc[s].items()}
+        joint = jnp.exp(log_mass_ratio(q[None, :], m1_int[:, None], p)
+                        + log_mass_1(m1_int, p)[:, None])
+        mine = np.asarray(jnp.trapezoid(joint, m1_int, axis=0))
+        lvk = grids["mass_ratio_rates"][s] / p["rate"]
+        ok = (lvk > 1e-6 * lvk.max()) & (mine > 0)
+        ratio = mine[ok] / lvk[ok]
+        print(f"q sample {s}: {ok.sum()} points, ratio min {ratio.min():.4f} max {ratio.max():.4f}")
+
+    # spin distribution check
+    print("###################")
+    for s in [0, 4000, 8000]:
+        print("checking spin distribution for hyperparameter sample", s)
+        p = {k: float(v) for k, v in hyperparams.iloc[s].items()}
+        for i in [1, 2]:
+            a = jnp.asarray(grids[f"a_{i}_positions"])
+            c = jnp.asarray(grids[f"cos_tilt_{i}_positions"])
+            mine_a = np.asarray(jnp.exp(log_truncnorm(a, p["mu_chi"], p["sigma_chi"], 0.0, 1.0)))
+            mine_t = np.asarray(p["xi_spin"] * jnp.exp(log_truncnorm(c, p["mu_spin"], p["sigma_spin"], -1.0, 1.0))
+                                + (1 - p["xi_spin"]) / 2)
+            for name, mine in [(f"a_{i}", mine_a), (f"cos_tilt_{i}", mine_t)]:
+                lvk = grids[f"{name}_rates"][s] / p["rate"]
+                ok = (lvk > 1e-6 * lvk.max()) & (mine > 0)
+                r = mine[ok] / lvk[ok]
+                print(f"sample {s} {name}: {ok.sum()} points, ratio min {r.min():.4f} max {r.max():.4f}")
+
+    # redshift distribution check
+    print("###################")
+    for s in [0, 4000, 8000]:
+        print("checking redshift distribution for hyperparameter sample", s)
+        p = {k: float(v) for k, v in hyperparams.iloc[s].items()}
+        z = np.asarray(grids["redshift_positions"])
+        lvk = grids["redshift_rates"][s] / p["rate"]
+        mine = (1 + z) ** p["lamb"]
+        r = mine / lvk
+        print(f"z sample {s}: z in [{z.min():.3f}, {z.max():.3f}], ratio min {r.min():.4f} max {r.max():.4f}")
+
+    
