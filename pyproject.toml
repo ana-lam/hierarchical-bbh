@@ -9,6 +9,7 @@ dependencies = [
     "corner>=2.3.0",
     "dynesty>=3.2.0",
     "flowjax>=19.2.1",
+    "gwlandscape-python>=1.0.0",
     "h5py>=3.16.0",
     "jax>=0.12.1",
     "matplotlib>=3.11.2",
