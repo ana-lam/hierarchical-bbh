@@ -79,19 +79,22 @@ m1_grid = jnp.geomspace(3.0, M_HIGH, 5000)
 
 def log_mass_1_unnormalized(m1, p):
     """
-    ln of [lam_0 p_BP + lam_1 N_lt(mu_1) + lam_2 N_lt(mu_2) * S(m1)]
-    Only support (m1 > mlow_1 or m1 <= M_HIGH)
+    ln of [lam_0 p_BP + lam_1 N_lt(mu_1) + lam_2 N_lt(mu_2) (+ lam_3 N_lt(mu_3))] * S(m1)
+    Only support mlow_1 < m1 <= M_HIGH
     """
     include = (m1 > p["mlow_1"]) & (m1 <= M_HIGH)
-    m1_s = jnp.where(include, m1, 100.0)      
-    lam_2 = 1.0 - p["lam_0"] - p["lam_1"]
-    components = jnp.stack([
+    m1_s = jnp.where(include, m1, 100.0)
+    lam_2 = 1.0 - p["lam_0"] - p["lam_1"] - p.get("lam_3", 0.0)
+    components = [
         jnp.log(p["lam_0"]) + log_broken_power_law(m1_s, p["alpha_1"], p["alpha_2"],
                                                    p["break_mass"], p["mlow_1"]),
         jnp.log(p["lam_1"]) + log_truncnorm(m1_s, p["mpp_1"], p["sigpp_1"], p["mlow_1"], M_HIGH),
         jnp.log(lam_2) + log_truncnorm(m1_s, p["mpp_2"], p["sigpp_2"], p["mlow_1"], M_HIGH),
-    ])
-    value = logsumexp(components, axis=0) + log_taper(m1_s, p["mlow_1"], p["delta_m_1"])
+    ]
+    if "lam_3" in p:  # optional third Gaussian peak (model variations)
+        components.append(jnp.log(p["lam_3"]) + log_truncnorm(m1_s, p["mpp_3"], p["sigpp_3"],
+                                                              p["mlow_1"], M_HIGH))
+    value = logsumexp(jnp.stack(components), axis=0) + log_taper(m1_s, p["mlow_1"], p["delta_m_1"])
     return jnp.where(include, value, -jnp.inf)
 
 def log_mass_1(m1, p):
