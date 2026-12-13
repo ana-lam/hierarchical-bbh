@@ -9,6 +9,7 @@ DATA_DIR = PROJECT_ROOT / "data"
 POSTERIORS_DIR = DATA_DIR / "posteriors"
 INJECTIONS_DIR = DATA_DIR / "injections"
 POPULATION_DIR = DATA_DIR / "population"
+COMPAS_DIR = PROJECT_ROOT / "COMPAS_data"
 
 # LVK pop summary path
 LVK_DEFAULT_POPSUMMARY = (

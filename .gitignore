@@ -17,4 +17,4 @@ COMPAS_data/
 
 # Misc stuff
 *.part
-
+*.log
