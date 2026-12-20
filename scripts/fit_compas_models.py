@@ -27,7 +27,7 @@ from jax.scipy.special import logsumexp
 from hierarchical_bbh.config import DATA_DIR, PROJECT_ROOT, COMPAS_DIR
 from hierarchical_bbh.data import load_pe_data, load_injection_data
 from hierarchical_bbh.pop_likelihood import hierarchical_log_likelihood
-from hierarchical_bbh.compas_model import make_compas_mass_model_with_high_mass
+from hierarchical_bbh.compas_model import make_compas_mass_model_with_high_mass, M_MIN_PL
 
 MODELS = ["alpha_2_0_beta_0_5", "alpha_10_0_beta_0_75", 
           "sigma_RMS_265_RMP_D", "sigma_RMS_265_RMP_R"]
@@ -81,12 +81,12 @@ def log_weights(x):
     weights[[0, -1]] *= 0.5
     return np.log(weights)
 
-def fit_model(name, zdist, bw_factor, fixed, pe, inj, n_fine=41):
+def fit_model(name, zdist, bw_factor, fixed, pe, inj, m_min, n_fine=41):
     """
     Fit a COMPAS model with a high mass tail to the PE data
     """
 
-    log_p_pop, info = make_compas_mass_model_with_high_mass(name, zdist=zdist, bw_factor=bw_factor)
+    log_p_pop, info = make_compas_mass_model_with_high_mass(name, zdist=zdist, bw_factor=bw_factor, m_min=m_min)
 
     # likelihood function for eps and alpha_f, with redshift and spin parameters fixed
     @jax.jit
@@ -101,6 +101,8 @@ def fit_model(name, zdist, bw_factor, fixed, pe, inj, n_fine=41):
     alpha_vals = np.linspace(alpha_f_prior[0], alpha_f_prior[1], 33)
 
     lnl_vals, _ = scan_grid(f, eps_vals, alpha_vals)
+    # replace any non-finite values with -inf, so they don't contribute to the evidence integral
+    lnl_vals = np.where(np.isfinite(lnl_vals), lnl_vals, -np.inf)
 
     # now finer grid around the maximum ln l
     good = lnl_vals > lnl_vals.max() - 20.0
@@ -119,6 +121,7 @@ def fit_model(name, zdist, bw_factor, fixed, pe, inj, n_fine=41):
     alpha_vals_fine = np.linspace(a_lo, a_hi, n_fine)
 
     lnl_vals_fine, var_vals_fine = scan_grid(f, eps_vals_fine, alpha_vals_fine)
+    lnl_vals_fine = np.where(np.isfinite(lnl_vals_fine), lnl_vals_fine, -np.inf)
 
     # evidence of the fine grid, with log prior density
     # ln Z = ln sum_ij w_i w_j L_ij + ln prior density
@@ -153,7 +156,7 @@ def fit_model(name, zdist, bw_factor, fixed, pe, inj, n_fine=41):
         print(f"WARNING: best fit or 90% interval is at the edge of the grid, "
               f"consider increasing the grid range for eps and/or alpha_f")
 
-    output = DATA_DIR / f"compas_grid_{name}_{zdist}_bw{bw_factor:.2f}.npz"
+    output = DATA_DIR / f"compas_grid_{name}_{zdist}_bw{bw_factor:.2f}_mmin{m_min:.0f}.npz"
     np.savez(output, eps_course = eps_vals, alpha_course = alpha_vals, 
               lnl_course = lnl_vals, eps = eps_vals_fine, alpha = alpha_vals_fine,
               lnl = lnl_vals_fine, variance = var_vals_fine, **{k: v for k, v in results.items() 
@@ -171,13 +174,14 @@ def main():
     parser.add_argument("--models", nargs="+", default=MODELS, help="COMPAS model name(s) to fit")
     parser.add_argument("--zdist", default="tng100", help="COMPAS model redshift distribution")
     parser.add_argument("--bw", type=float, default=1.0, help="COMPAS model KDE bandwidth factor")
+    parser.add_argument("--m-min", type=float, default=M_MIN_PL, help="minimum mass for the high mass tail")
     
     args = parser.parse_args()
 
     pe, inj = load_pe_data(), load_injection_data()
     fixed, lnl_default = default_best_fit()
 
-    results = [fit_model(model, args.zdist, args.bw, fixed, pe, inj) for model in args.models]
+    results = [fit_model(model, args.zdist, args.bw, fixed, pe, inj, args.m_min) for model in args.models]
 
     best = max(r["ln_evidence"] for r in results)
 

@@ -140,22 +140,24 @@ def marginal_m1(info):
     return np.exp(lnm_c), p_lnm/np.exp(lnm_c)
 
 
+M_MIN_PL = 20.0
+
 # high mass tail component for COMPAS mass models, likely dynamically formed BBHs
 # just power law over the whole range of m1
-def log_p_high_mass(m1, q, alpha_f):
+def log_p_high_mass(m1, q, alpha_f, m_min=M_MIN_PL):
     """
     High mass tail component for COMPAS mass models, likely dynamically formed BBHs
     p(m1) ~ m1^-alpha_f for m1 > M_HIGH
     """
     near_1 = jnp.abs(alpha_f - 1.0) < 1e-6
     a = jnp.where(near_1, 2.0, alpha_f)
-    log_norm_pl = jnp.log(jnp.abs((M_HIGH ** (1.0 - a) - M_LOW ** (1.0-a))/ (1-a)))
-    log_norm = jnp.where(near_1, jnp.log(jnp.log(M_HIGH / M_LOW)), log_norm_pl)
-    inside = (m1>=M_LOW) & (m1<=M_HIGH) & (q>0) & (q<=1)
+    log_norm_pl = jnp.log(jnp.abs((M_HIGH ** (1.0 - a) - m_min ** (1.0-a))/ (1-a)))
+    log_norm = jnp.where(near_1, jnp.log(jnp.log(M_HIGH / m_min)), log_norm_pl)
+    inside = (m1>=m_min) & (m1<=M_HIGH) & (q>0) & (q<=1)
 
     return jnp.where(inside, -alpha_f * jnp.log(m1)- log_norm, -jnp.inf)
 
-def make_compas_mass_model_with_high_mass(name, zdist="tng100", bw_factor=1.0):
+def make_compas_mass_model_with_high_mass(name, zdist="tng100", bw_factor=1.0, m_min=M_MIN_PL):
     """
     Load COMPAS_data/{name}_{zdist}.npz and make a mass model with a high mass tail
     p(m1, q) = (1-eps) p_COMPAS(m1, q) + eps p_high_mass(m1, q | alpha_f)
@@ -165,7 +167,7 @@ def make_compas_mass_model_with_high_mass(name, zdist="tng100", bw_factor=1.0):
     def log_p_pop(samples, p):
         m1, q = samples["mass_1_source"], samples["mass_ratio"]
         log_mass = jnp.logaddexp(jnp.log1p(-p["eps"]) + log_p_compas(m1, q),
-                                 jnp.log(p["eps"]) + log_p_high_mass(m1, q, p["alpha_f"]))
+                                 jnp.log(p["eps"]) + log_p_high_mass(m1, q, p["alpha_f"], m_min=m_min))
         return (log_mass + log_redshift(samples["redshift"], p) + log_spin_magnitude(samples["a_1"], samples["a_2"], p)
                 + log_spin_tilt(samples["cos_tilt_1"], samples["cos_tilt_2"], p))
 
