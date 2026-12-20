@@ -1,6 +1,6 @@
 # Peaks and Pops: A Hierarchical Analysis of the GWTC-5 Binary Black Hole Population
 
-This repo runs a Bayesian hierarchical inference pipeline for parameter distributions of the GWTC-5 binary black hole population. We reproduce the 
+This repo runs a Bayesian hierarchical inference pipeline for parameter distributions of the GWTC-5 binary black hole population. It reproduces the LVK GWTC-5 Default BBH model (broken power law + two Gaussian peaks), tests whether a third peak in the primary-mass distribution is supported, and compares the data to four COMPAS population-synthesis models (Boesky et al. 2024).
 
 ## Configuration
 This Python project is configured with `uv` and detailed in `pyproject.toml` Run in the repo root:
@@ -9,6 +9,26 @@ This Python project is configured with `uv` and detailed in `pyproject.toml` Run
 uv sync
 source .venv/bin/activate
 ```
+
+Downloading the COMPAS runs requires a GW Landscape API token:
+
+```bash
+export GWLANDSCAPE_TOKEN=<your token>
+```
+
+## Data
+All data are public:
+
+| Data | Source |
+|---|---|
+| PE samples, GWTC-2.1 | Zenodo 6513631 |
+| PE samples, GWTC-3 | Zenodo 8177023 |
+| PE samples, GWTC-4.1 | Zenodo 20275769 |
+| PE samples, GWTC-5.0 (parts 1 & 2) | Zenodo 20348005, 20348006 |
+| Event list + LVK hyperposterior (popsummary) | Zenodo 20292639 |
+| O1–O4 sensitivity injections | <Zenodo record / file name> |
+| COMPAS runs (Boesky et al. 2024) | https://gwlandscape.org.au/ |
+
 
 ## Data Preparation
 
@@ -26,3 +46,10 @@ source .venv/bin/activate
 - `run_nuts.py`: NUTS for the default, mid-peak, and high-peak mass models
 - `fit_compas_models`: evidence for each COMPAS model over a grid of $\epsilon$, $\alpha_f$
 
+### 4. Figures and tables
+- `notebooks/figure_factory.ipynb`: makes all figures and tables in the paper 
+
+## References
+- [LVK GWTC-5 population paper](https://arxiv.org/abs/2605.27226)
+- [Boesky et al. 2024, COMPAS models](https://arxiv.org/abs/2405.01630)
+- [Mandel, Farr & Gair 2019, hierarchical likelihood with selection effects](https://arxiv.org/abs/1809.02063)
