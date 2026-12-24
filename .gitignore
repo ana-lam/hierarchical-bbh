@@ -13,6 +13,7 @@ wheels/
 # My files
 data/
 COMPAS_data/
+notebooks/validate_models.ipynb
 
 
 # Misc stuff
