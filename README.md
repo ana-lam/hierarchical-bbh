@@ -26,7 +26,7 @@ All data are public:
 | PE samples, GWTC-4.1 | Zenodo 20275769 |
 | PE samples, GWTC-5.0 (parts 1 & 2) | Zenodo 20348005, 20348006 |
 | Event list + LVK hyperposterior (popsummary) | Zenodo 20292639 |
-| O1–O4 sensitivity injections | <Zenodo record / file name> |
+| O1–O4 sensitivity injections | Zenodo 19500064, 16740117, 5546676, 5636816 |
 | COMPAS runs (Boesky et al. 2024) | https://gwlandscape.org.au/ |
 
 
